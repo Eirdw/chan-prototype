@@ -69,17 +69,12 @@ Also try switching **Guided / Open**, the **Explain** levels and **Larger text**
 
 ## How the prototype works
 
-CHAN has two reply modes, so it always works:
+This is a **pre-scripted chat prototype** built for usability testing, a common way to test a conversational design before building the real AI.
 
-- **Real AI (when connected):** messages go through a small free Cloudflare Worker to **Claude** (Anthropic API), so you can chat about anything, just like a normal AI assistant. The Worker keeps the AI key secret and adds CHAN's instructions: Guided/Open mode, the chosen explanation level, and plain-language rules. See [`worker/README.md`](worker/README.md) for setup.
-- **Pre-set replies (fallback):** if the AI isn't connected or is unavailable, CHAN picks a matching pre-written reply for greetings and the three test tasks, with a short "typing" pause. This also keeps test sessions consistent when needed.
-
-```
-Browser (GitHub Pages) ──► Cloudflare Worker (secret key) ──► Claude (Anthropic API)
-            └── falls back to pre-set replies if the AI is unavailable
-```
-
-CHAN itself stores nothing: there are no accounts and no database. When the AI is connected, messages are sent to the Anthropic API to generate replies.
+- You can type freely. CHAN reads what you type and picks a matching pre-written reply, with a short "typing" pause so it feels like a real conversation.
+- Replies cover greetings and small talk, the three test tasks and their follow-ups. Anything else gets a friendly note explaining that this is a test version.
+- There is **no AI model, no server and no data storage**. Everything runs in your browser, which makes every test session consistent and keeps participants' data private.
+- In a full version, the pre-written replies would be replaced by a large language model. The interface and controls would stay the same.
 
 ## Run it on your own computer
 
@@ -100,7 +95,6 @@ python3 -m http.server 8000
 ```
 chan-prototype/
 ├── index.html        # The whole prototype: layout, styles and chat logic in one file
-├── worker/           # Cloudflare Worker that connects CHAN to Claude
 ├── screenshots/      # Images of each screen, used in this README
 ├── .nojekyll         # Tells GitHub Pages to serve the files as they are
 └── README.md
@@ -108,7 +102,6 @@ chan-prototype/
 
 Inside `index.html`:
 - **Styles** use CSS variables with `light-dark()`, so both themes come from one set of colours.
-- **`CHAN_API`** is the address of the AI Worker. When it is empty, only pre-set replies are used.
 - **`reply()`** is the scripted reply engine. It matches what the user typed (and the current topic) to a pre-written answer.
 - **`render()`** draws the conversation, the follow-up buttons and the current settings.
 
