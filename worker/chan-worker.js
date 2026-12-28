@@ -1,11 +1,13 @@
 // CHAN AI connector – a Cloudflare Worker that keeps the AI key secret.
 // The website sends the conversation here; this Worker adds CHAN's instructions,
-// asks Google Gemini for a reply and sends the text back.
-// Secret needed (Worker › Settings › Variables and Secrets): GEMINI_API_KEY
-// Optional plain variable: MODEL (default below)
+// asks Claude (Anthropic API) for a reply and sends the text back.
+// Secret needed (Worker › Settings › Variables and Secrets): ANTHROPIC_API_KEY
+//   (or GEMINI_API_KEY to use Google Gemini instead)
+// Optional plain variable: MODEL (defaults below)
 
 const ALLOWED_ORIGINS = ["https://eirdw.github.io", "http://localhost:8000"];
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const CLAUDE_MODEL = "claude-haiku-4-5-20251001";
+const GEMINI_MODEL = "gemini-2.5-flash";
 
 function system(mode, level) {
   return `You are CHAN, a friendly AI assistant designed for adults from Gen X, Millennials and Gen Z. Chat naturally: if the user says hi or makes small talk, reply warmly and briefly like a person would, then ask what they would like to do today. Never guess or mention the user's age or generation.
@@ -44,19 +46,35 @@ export default {
     while (msgs.length && msgs[0].role !== "user") msgs.shift();
     if (!msgs.length) return new Response(JSON.stringify({ error: "no message" }), { status: 400, headers });
 
-    const model = env.MODEL || DEFAULT_MODEL;
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: system(mode, level) }] },
-        contents: msgs,
-        generationConfig: { maxOutputTokens: 700, temperature: 0.7 },
-      }),
-    });
-    if (!r.ok) return new Response(JSON.stringify({ error: "ai unavailable", status: r.status }), { status: 502, headers });
-    const data = await r.json();
-    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+    let text = "";
+    if (env.ANTHROPIC_API_KEY) {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model: env.MODEL || CLAUDE_MODEL,
+          max_tokens: 700,
+          system: system(mode, level),
+          messages: msgs.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.parts[0].text })),
+        }),
+      });
+      if (!r.ok) return new Response(JSON.stringify({ error: "ai unavailable", status: r.status }), { status: 502, headers });
+      const data = await r.json();
+      text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
+    } else {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || GEMINI_MODEL}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: system(mode, level) }] },
+          contents: msgs,
+          generationConfig: { maxOutputTokens: 700, temperature: 0.7 },
+        }),
+      });
+      if (!r.ok) return new Response(JSON.stringify({ error: "ai unavailable", status: r.status }), { status: 502, headers });
+      const data = await r.json();
+      text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+    }
     return new Response(JSON.stringify({ text }), { headers });
   },
 };

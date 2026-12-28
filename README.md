@@ -71,15 +71,15 @@ Also try switching **Guided / Open**, the **Explain** levels and **Larger text**
 
 CHAN has two reply modes, so it always works:
 
-- **Real AI (when connected):** messages go through a small free Cloudflare Worker to Google's Gemini model, so you can chat about anything, just like a normal AI assistant. The Worker keeps the AI key secret and adds CHAN's instructions: Guided/Open mode, the chosen explanation level, and plain-language rules. See [`worker/README.md`](worker/README.md) for setup.
+- **Real AI (when connected):** messages go through a small free Cloudflare Worker to **Claude** (Anthropic API), so you can chat about anything, just like a normal AI assistant. The Worker keeps the AI key secret and adds CHAN's instructions: Guided/Open mode, the chosen explanation level, and plain-language rules. See [`worker/README.md`](worker/README.md) for setup.
 - **Pre-set replies (fallback):** if the AI isn't connected or is unavailable, CHAN picks a matching pre-written reply for greetings and the three test tasks, with a short "typing" pause. This also keeps test sessions consistent when needed.
 
 ```
-Browser (GitHub Pages) ──► Cloudflare Worker (secret key) ──► Google Gemini
+Browser (GitHub Pages) ──► Cloudflare Worker (secret key) ──► Claude (Anthropic API)
             └── falls back to pre-set replies if the AI is unavailable
 ```
 
-CHAN itself stores nothing: there are no accounts and no database. When the AI is connected, messages are sent to Google's Gemini API to generate replies.
+CHAN itself stores nothing: there are no accounts and no database. When the AI is connected, messages are sent to the Anthropic API to generate replies.
 
 ## Run it on your own computer
 
@@ -100,7 +100,7 @@ python3 -m http.server 8000
 ```
 chan-prototype/
 ├── index.html        # The whole prototype: layout, styles and chat logic in one file
-├── worker/           # Cloudflare Worker that connects CHAN to a real AI (Gemini)
+├── worker/           # Cloudflare Worker that connects CHAN to Claude
 ├── screenshots/      # Images of each screen, used in this README
 ├── .nojekyll         # Tells GitHub Pages to serve the files as they are
 └── README.md
