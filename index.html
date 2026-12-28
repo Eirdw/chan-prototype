@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHAN chat prototype</title>
+<meta name="description" content="A working chat prototype of CHAN, an AI assistant you can talk to freely. Type anything, from a greeting to a question, and CHAN replies, with buttons to make answers simpler, more detailed, step by step, or to check your understanding. Looks like a clean teal and white chat app, similar to ChatGPT or Claude.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F4F7F7,#0E1716);--card:light-dark(#FFFFFF,#16221F);--ink:light-dark(#14201E,#E6EFED);--mute:light-dark(#5B6B68,#9DB0AC);--line:light-dark(#DCE5E3,#26342F);--teal:#0F5F5A;--tealSoft:light-dark(#E2F1EF,#173B37);--me:light-dark(#0F5F5A,#1E7A73);--amber:light-dark(#8A4B00,#F2B866);--fs:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.55 'Atkinson Hyperlegible',system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #2BA39A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%;max-width:1000px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px;margin-inline-end:auto}
+.logo svg{color:var(--teal)}
+:root[data-theme=dark] .logo svg{color:#5CC7BD}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.hbtn{border:1px solid var(--line);background:none;border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px}
+.hbtn[aria-pressed=true]{background:var(--tealSoft);border-color:var(--teal)}
+.lbl{font-size:13px;color:var(--mute)}
+</style>
+<div class="app">
+<header>
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg>CHAN</div>
+  <span class="lbl">Mode</span>
+  <div class="seg" role="group" aria-label="Mode"><button id="mGuided" aria-pressed="true">Guided</button><button id="mOpen" aria-pressed="false">Open</button></div>
+  <span class="lbl">Explain</span>
+  <div class="seg" role="group" aria-label="Explanation level"><button data-lv="Simple" aria-pressed="false">Simple</button><button data-lv="Standard" aria-pressed="true">Standard</button><button data-lv="In depth" aria-pressed="false">In depth</button></div>
+  <button class="hbtn" id="big" aria-pressed="false">Aa Larger text</button>
+  <button class="hbtn" id="newChat">New chat</button>
+</header>
+
+<style>
+main{overflow-y:auto;padding:20px 16px 8px}
+.welcome{max-width:760px;margin:6vh auto 0;text-align:center}
+.welcome h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:0 0 8px}
+.welcome p{color:var(--mute);margin:0 0 22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;text-align:left}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;min-height:44px}
+.card:hover{border-color:var(--teal)}
+.card b{display:block;font-size:17px;margin-bottom:4px}
+.card span{font-size:14px;color:var(--mute)}
+.card em{display:block;font-style:normal;font-size:13px;color:var(--teal);margin-top:8px}
+:root[data-theme=dark] .card em{color:#5CC7BD}
+.msgs{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;align-items:flex-start}
+.row.me{justify-content:flex-end}
+.av{flex:none;width:32px;height:32px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.bub{padding:12px 16px;border-radius:16px;max-width:85%;overflow-wrap:anywhere}
+.me .bub{background:var(--me);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.ai .bub{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px}
+.ai .bub p{margin:0 0 8px}.ai .bub p:last-child{margin:0}
+.ai .bub ul,.ai .bub ol{margin:4px 0 8px;padding-inline-start:22px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0 42px}
+.tools button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px}
+.tools button:hover{border-color:var(--teal)}
+.note{font-size:12px;color:var(--mute);margin:4px 0 0 42px}
+.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.warn{max-width:760px;margin:10px auto;padding:10px 14px;border-radius:10px;background:light-dark(#FFF4E0,#2E2412);color:var(--amber);font-size:14px}
+</style>
+<main id="main">
+  <div class="welcome" id="welcome">
+    <h1>Hi, I'm CHAN. What would you like to do?</h1>
+    <p>Just type to chat, or pick a task to get started.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+  <div class="msgs" id="msgs" aria-live="polite"></div>
+  <div class="warn" id="warn" hidden></div>
+</main>
+
+<style>
+footer{padding:10px 16px 16px;background:linear-gradient(transparent,var(--bg) 30%)}
+.box{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;background:var(--card);border:2px solid var(--teal);border-radius:16px;padding:8px}
+textarea{flex:1;border:0;background:none;resize:none;font-size:16px;line-height:1.45;padding:8px;max-height:180px;outline:none}
+.send{border:0;background:var(--teal);color:#fff;border-radius:12px;padding:10px 18px;min-height:44px;font-weight:700}
+.send:disabled{opacity:.5;cursor:default}
+.fine{max-width:760px;margin:6px auto 0;font-size:12px;color:var(--mute);text-align:center}
+</style>
+<footer>
+  <form class="box" id="form">
+    <textarea id="input" rows="1" placeholder="Message CHAN… e.g. hi, how are you?" aria-label="Message CHAN"></textarea>
+    <button class="send" id="send" type="submit">Send</button>
+  </form>
+  <div class="fine">CHAN test prototype for CP70049E usability testing. Replies are pre-set for the three test tasks; money or legal answers are general information, not advice.</div>
+</footer>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const tasks = [
+  {t:'Understand something', d:'Explain a letter, form or topic at the level you want.', e:'What is a tracker fund?'},
+  {t:'Plan & decide', d:'Set your budget and must-haves, then compare options.', e:'Plan a family weekend by train for under £600'},
+  {t:'Write & refine', d:'Draft a message, then change its tone and length.', e:'Write a friendly reminder about an unpaid invoice'}
+];
+let S = {msgs:[], mode:'Guided', level:'Standard', big:false};
+let busy = false, sample = null, ready = false;
+
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function md(text){ // escape first, then light markdown
+  const lines = esc(text).split('\n'); let out = '', list = null;
+  const inl = s => s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*]+)\*/g,'$1<em>$2</em>');
+  const close = () => { if(list){ out += `</${list}>`; list = null; } };
+  for(const l of lines){
+    let m;
+    if((m = l.match(/^\s*[-*•]\s+(.*)/))){ if(list!=='ul'){close(); out+='<ul>'; list='ul';} out += `<li>${inl(m[1])}</li>`; }
+    else if((m = l.match(/^\s*\d+[.)]\s+(.*)/))){ if(list!=='ol'){close(); out+='<ol>'; list='ol';} out += `<li>${inl(m[1])}</li>`; }
+    else if(!l.trim()){ close(); }
+    else { close(); out += `<p>${inl(l.replace(/^#+\s*/,''))}</p>`; }
+  }
+  close(); return out;
+}
+
+function system(){
+  return `You are CHAN, a friendly AI assistant designed for adults from Gen X, Millennials and Gen Z. Chat naturally: if the user says hi or makes small talk, reply warmly and briefly like a person would, then ask what they would like to do today. Never guess or mention the user's age or generation.
+Explanation level chosen by the user: ${S.level}. Simple = very plain words, short, one everyday example. Standard = clear and moderately brief. In depth = fuller detail and correct terms.
+Mode: ${S.mode}. ${S.mode==='Guided' ? 'In Guided mode, when it helps, ask one short clarifying question (for example budget, who it is for, tone) before a long answer.' : 'In Open mode, answer directly with no clarifying questions unless essential.'}
+Help with three kinds of task especially: understanding complex information (explain, give an example, offer to check understanding), planning and deciding (collect budget and must-haves, compare 2-3 options with prices marked as estimates, say why each fits), and writing and refining content (give the full draft, then briefly say what you changed when revising).
+For money, pensions, health or legal topics give general information and say it is not personal advice. If unsure, say so. Do not invent facts or live prices.
+Format: plain sentences, short paragraphs, use **bold** for key words, "-" bullets or "1." numbered steps when useful. No headings, no tables, no emoji. Keep replies under 220 words unless asked for more.`;
+}
+
+function render(){
+  document.documentElement.style.setProperty('--fs', S.big ? '19px' : '16px');
+  $('big').setAttribute('aria-pressed', S.big);
+  $('mGuided').setAttribute('aria-pressed', S.mode==='Guided');
+  $('mOpen').setAttribute('aria-pressed', S.mode==='Open');
+  document.querySelectorAll('[data-lv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lv===S.level));
+  $('welcome').hidden = S.msgs.length > 0;
+  const lastAi = S.msgs.map(m=>m.role).lastIndexOf('assistant');
+  $('msgs').innerHTML = S.msgs.map((m,i) => m.role==='user'
+    ? `<div class="row me"><div class="bub">${esc(m.shown || m.content)}</div></div>`
+    : `<div class="row ai"><div class="av" aria-hidden="true">C</div><div class="bub">${md(m.content)}</div></div>` +
+      (i===lastAi && !busy && S.mode==='Guided' && S.msgs.length>1 ? `<div class="tools">${['Simpler','More detail','Show as steps','Give an example','Check my understanding'].map(x=>`<button data-f="${x}">${x}</button>`).join('')}</div><div class="note">Answer at ${esc(m.level||S.level)} level · change it at the top</div>` : '')
+  ).join('') + (busy ? `<div class="row ai"><div class="av" aria-hidden="true">C</div><div class="bub" id="live"><span class="dots" aria-label="CHAN is typing"><i></i><i></i><i></i></span></div></div>` : '');
+  $('send').disabled = busy;
+  $('main').scrollTop = $('main').scrollHeight;
+  window.claude?.hot?.snapshot?.(() => S);
+}
+
+$('cards').innerHTML = tasks.map((k,i)=>`<button class="card" data-k="${i}"><b>${k.t}</b><span>${k.d}</span><em>e.g. “${k.e}”</em></button>`).join('');
+
+const follow = {
+  'Simpler':'Please explain that again more simply, in plain everyday words.',
+  'More detail':'Please go into more detail on that.',
+  'Show as steps':'Please show that as short numbered steps.',
+  'Give an example':'Please give me a real-life example of that.',
+  'Check my understanding':'Check my understanding: ask me one short question about what you just explained, then wait for my answer.'
+};
+
+// CHAN test-version reply engine: pre-written replies chosen from what the user types.
+const C = {topic:null, stage:0, ver:0};
+const R = {
+  hello: ["Hi! I'm doing well, thanks for asking. How are you? What would you like to do today: **understand** something, **plan** something, or **write** something?", "Hi! What can I help you with today?"],
+  howru: "I'm good, thanks! Glad you're here. What would you like to do: understand something, plan something, or write something?",
+  fine: "Glad to hear it! What would you like to do today? You can pick a task card or just tell me.",
+  thanks: "You're welcome! Anything else you'd like to do?",
+  bye: "Bye for now! Come back any time.",
+  who: "I'm **CHAN**, an AI assistant designed for adults of any age. I can explain things at the level you want, help you plan and compare options, and help you write and polish messages. You choose how I work: **Guided** (I ask a quick question first) or **Open** (I just answer).",
+  track: {
+    "Simple": "Think of it like a shopping list.\n\n1. Someone writes a list of big companies, called an **index**.\n2. The fund buys a little of everything on that list.\n3. Your pension money goes into the fund.\n4. When those companies do well, your money grows. When they do badly, it shrinks.\n\nNo one is picking favourites, so it is usually cheap to run.",
+    "Standard": "A **tracker fund** (also called an index fund) is an investment fund that aims to match the performance of a market index, such as the 100 largest UK companies.\n\nInstead of a manager picking shares, the fund simply buys the companies in the index in roughly the same proportions. That is why fees are usually low.\n\nThe trade-off: it is built to match the market, not beat it, so it falls when the market falls. This is general information, not advice for your pension.",
+    "In depth": "A **tracker fund** is a passively managed fund that replicates a market index, for example the FTSE 100 or a global index.\n\n- **How it tracks:** full replication (buying every holding) or sampling (a representative subset).\n- **Costs:** the ongoing charge is usually low because there is little research or trading.\n- **Tracking error:** the small gap between fund and index returns, caused by fees and cash drag.\n- **Risk:** it carries the full market risk of the index, with no manager trying to avoid falls.\n\nWorkplace pensions often use them as the **default fund**. This is general information, not personal financial advice."
+  },
+  trackMore: "Some extra detail: tracker funds are **passive**, while **active** funds pay a manager to try to beat the market. Studies over long periods show most active funds do not beat their index after fees, which is one reason trackers are popular as pension defaults. The index your fund follows decides what you own, so it's worth checking whether it's UK-only or global.",
+  trackEx: "Example: your fund tracks the **FTSE 100**. If the FTSE 100 rises 5% this year, your fund should rise by about 5%, minus a small fee. If it falls 5%, your fund falls about the same.",
+  trackQ: "Quick check: if the index your fund follows goes **down** 10%, what would you expect to happen to your tracker fund? Reply with your answer.",
+  trackQok: "Spot on. A tracker moves **with** the index, so if the index falls 10%, your fund falls about 10% too (a little more after fees). Want anything else explained?",
+  planQ: "Sounds fun! Two quick questions first: **who's going**, and **where are you leaving from**?",
+  plan: "Here are three options, best match first. Prices are rough estimates, so check before booking.\n\n- **Canterbury**: about £470 for 4, 1 hr by train. Kid-friendly, with museums and a castle. £130 under budget.\n- **Brighton**: about £520 for 4, 1 hr by train. Beach, pier and aquarium. £80 under budget.\n- **Bath**: about £640 for 4, 1 hr 30 by train. Lovely, but £40 over budget.\n\nWant me to compare two of these, or change the budget?",
+  planCmp: "**Canterbury vs Brighton**\n\n- **Cost:** Canterbury about £470, Brighton about £520.\n- **Travel:** both about 1 hour from London.\n- **For kids aged 4 and 7:** Canterbury has the castle and hands-on museums; Brighton has the beach, pier and Sea Life aquarium.\n- **Weather risk:** Brighton depends more on good weather.\n\nIf you want indoor options and more money left over, **Canterbury** fits best. If the kids love the seaside, go for **Brighton**.",
+  planWhy: "**Why Canterbury first:** it's £130 under your £600 budget, it's 1 hour by direct train, and it has kid-friendly museums and a castle, which matches a family with young children. Brighton is close behind; Bath is over budget.",
+  planBudget: "No problem. What should the new budget be? For example, with **£750**, Bath (about £640) becomes an option too, and you'd have money left for a nicer hotel.",
+  planSea: "If you'd like the seaside, **Brighton** (about £520, 1 hr) is the best fit under £600. **Margate** is another option at about £450, with a sandy beach and Dreamland amusement park. Both are reachable by train from London.",
+  writeQ: "Happy to. Who is it to, and what are the invoice number, amount and due date?",
+  write: ["Here's a draft:\n\nHi Mrs Patel,\n\nHope the new lights are working well! Just a quick note that invoice #2147 for £1,240 was due on 30 September. Could you sort it when you get a chance? Give me a ring if anything's unclear.\n\nCheers,\nTom",
+          "**Version 2:**\n\nHi Mrs Patel, a quick reminder that invoice #2147 (£1,240) was due on 30 September. Could you settle it when you can? Thanks, Tom\n\n**What I changed:** cut the small talk, kept the invoice number, amount and date."],
+  writeFormal: "**More formal version:**\n\nDear Mrs Patel,\n\nI am writing regarding invoice #2147 for £1,240, which was due for payment on 30 September. I would be grateful if you could arrange payment at your earliest convenience.\n\nKind regards,\nTom Brennan\n\n**What I changed:** formal greeting and sign-off, no small talk; invoice details kept.",
+  writeWarm: "**Friendlier version:**\n\nHi Mrs Patel! Hope you're enjoying the new lights. Just a gentle nudge that invoice #2147 (£1,240) was due on 30 September. No rush, whenever suits you. Any questions, just give me a ring!\n\nCheers, Tom\n\n**What I changed:** warmer tone and a softer ask; invoice details kept.",
+  writeWhy: "I kept the **invoice number, amount and due date** because those are what Mrs Patel needs to pay. I made the tone friendly because she's a customer you want to keep, and I added an easy way to get in touch.",
+  fallback: "I'm the **test version** of CHAN, so I can only help with a few things right now:\n\n- **Understand**: e.g. \"What is a tracker fund?\"\n- **Plan**: e.g. \"Plan a family weekend by train for under £600\"\n- **Write**: e.g. \"Write a friendly reminder about an unpaid invoice\"\n\nYou can also just say hi. What would you like to try?"
+};
+function reply(text, mode, level){
+  const t = text.toLowerCase(); const guided = mode === 'Guided';
+  const has = re => re.test(t);
+  // follow-up buttons
+  if(has(/more simply|simpler|plain everyday/)){ if(C.topic==='track') return R.track.Simple; if(C.topic==='write') return R.write[1]; if(C.topic==='plan') return "In short: **Canterbury** is the cheapest good option (about £470), **Brighton** is great if you want the beach (about £520), and **Bath** is over budget."; }
+  if(has(/more detail/)){ if(C.topic==='track') return R.trackMore; if(C.topic==='plan') return R.planCmp; if(C.topic==='write') return R.writeWhy; }
+  if(has(/numbered steps|as steps/)){ if(C.topic==='track') return R.track.Simple; if(C.topic==='plan') return "1. Pick a destination (Canterbury is the best match).\n2. Book off-peak return train tickets; children under 5 travel free.\n3. Book a family room for Saturday night.\n4. Plan one indoor and one outdoor activity.\n5. Keep about £50 spare for food and treats."; if(C.topic==='write') return "1. Greet Mrs Patel.\n2. Mention invoice #2147 and the £1,240 amount.\n3. Say it was due on 30 September.\n4. Ask her to pay when she can.\n5. Offer a way to get in touch, then sign off."; }
+  if(has(/real-life example|an example/)){ if(C.topic==='track') return R.trackEx; if(C.topic==='plan') return "Example day in Canterbury: morning at the cathedral, picnic lunch in Westgate Gardens, afternoon river punting (kids love it), then dinner at a family pizzeria."; if(C.topic==='write') return "Example reply you might get: \"So sorry Tom, it slipped my mind! I'll pay it today.\" A friendly tone makes that kind of reply more likely."; }
+  if(has(/check my understanding/)){ if(C.topic==='track'){ C.stage='quiz'; return R.trackQ; } return "Here's a quick check: in your own words, what's the main thing I just suggested? Reply and I'll tell you if you've got it."; }
+  if(C.stage==='quiz'){ C.stage=0; return has(/down|fall|drop|lose|less|10/) ? R.trackQok : "Not quite. A tracker moves **with** its index, so if the index falls 10%, your fund falls by about 10% too. Want me to explain it another way?"; }
+  // small talk
+  if(has(/^(hi|hello|hey|yo|hiya|good (morning|afternoon|evening))\b/) && !has(/fund|plan|write|invoice/)) return has(/how are you/) ? R.hello[0] : (guided ? R.hello[0] : R.hello[1]);
+  if(has(/how are you|how's it going|how are u/)) return R.howru;
+  if(has(/^(i'?m )?(good|fine|great|ok|okay|not bad)\b/)) return R.fine;
+  if(has(/thank|cheers|thx/)) return R.thanks;
+  if(has(/\b(bye|goodbye|see you)\b/)) return R.bye;
+  if(has(/who are you|what are you|what can you do|what can chan/)) return R.who;
+  // understand
+  if(has(/tracker|index fund|pension|fund/)){ C.topic='track'; C.stage=0; return R.track[level] || R.track.Standard; }
+  // plan
+  if(has(/compare|canterbury and brighton|side by side/) && C.topic==='plan') return R.planCmp;
+  if(has(/why canterbury|why this/)) return R.planWhy;
+  if(has(/budget/) && C.topic==='plan' && !has(/weekend|trip/)) return R.planBudget;
+  if(has(/sea|beach|coast/) && C.topic==='plan') return R.planSea;
+  if(has(/weekend|trip|holiday|getaway|plan|day out/)){ C.topic='plan'; if(guided && C.stage!=='planAsked' && !has(/adult|kid|child|from london/)){ C.stage='planAsked'; return R.planQ; } C.stage=0; return R.plan; }
+  if(C.stage==='planAsked'){ C.stage=0; return R.plan; }
+  // write
+  if(C.topic==='write' && has(/short|shorter|brief/)){ C.ver=1; return R.write[1]; }
+  if(C.topic==='write' && has(/formal|professional/)) return R.writeFormal;
+  if(C.topic==='write' && has(/friend|warm|casual/) && !has(/reminder about/)) return R.writeWarm;
+  if(C.topic==='write' && has(/why|explain/)) return R.writeWhy;
+  if(has(/invoice|reminder|email|message|write|letter|draft/)){ C.topic='write'; if(guided && C.stage!=='writeAsked' && !has(/patel|#?2147|£/)){ C.stage='writeAsked'; return R.writeQ; } C.stage=0; return R.write[0]; }
+  if(C.stage==='writeAsked'){ C.stage=0; return R.write[0]; }
+  return R.fallback;
+}
+
+async function ask(text, shown){
+  if(busy || !text.trim()) return;
+  S.msgs.push({role:'user', content:text, shown});
+  busy = true; render();
+  await new Promise(r => setTimeout(r, 600 + Math.random()*700));
+  const out = reply(text, S.mode, S.level);
+  S.msgs.push({role:'assistant', content: out, level:S.level});
+  busy = false; render();
+}
+
+$('form').addEventListener('submit', e => { e.preventDefault(); const v=$('input').value; $('input').value=''; grow(); ask(v); });
+$('input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('form').requestSubmit(); } });
+const grow = () => { const t=$('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,180)+'px'; };
+$('input').addEventListener('input', grow);
+$('cards').addEventListener('click', e => { const b=e.target.closest('[data-k]'); if(b) ask(tasks[b.dataset.k].e); });
+$('msgs').addEventListener('click', e => { const b=e.target.closest('[data-f]'); if(b) ask(follow[b.dataset.f], b.dataset.f); });
+$('mGuided').onclick = () => { S.mode='Guided'; render(); };
+$('mOpen').onclick = () => { S.mode='Open'; render(); };
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { S.level=b.dataset.lv; render(); });
+$('big').onclick = () => { S.big=!S.big; render(); };
+$('newChat').onclick = () => { if(busy) return; S.msgs=[]; C.topic=null; C.stage=0; render(); $('input').focus(); };
+
+const start = d => { if(d && Array.isArray(d.msgs)) S = Object.assign(S, d); render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
