@@ -233,7 +233,7 @@ function reply(text, mode, level){
 }
 
 // Real AI: paste the Cloudflare Worker address here (see worker/README.md). Leave empty to use pre-set replies only.
-const CHAN_API = '';
+const CHAN_API = 'https://twilight-bar-dba6.collinsoche.workers.dev/';
 
 async function askAI(){
   const r = await fetch(CHAN_API, {method:'POST', headers:{'Content-Type':'application/json'},
@@ -247,7 +247,7 @@ async function ask(text, shown){
   S.msgs.push({role:'user', content:text, shown});
   busy = true; render();
   let out = '';
-  if(CHAN_API){ try{ out = await askAI(); }catch(e){ out = ''; } }
+  if(CHAN_API){ try{ out = await askAI(); $('warn').hidden = true; }catch(e){ out = ''; console.warn('CHAN AI unavailable:', e); $('warn').textContent = 'The AI is not responding right now, so CHAN is using a pre-set reply.'; $('warn').hidden = false; } }
   if(!out){ await new Promise(r => setTimeout(r, 600 + Math.random()*700)); out = reply(text, S.mode, S.level); }
   S.msgs.push({role:'assistant', content: out, level:S.level});
   busy = false; render();
