@@ -68,6 +68,9 @@ main{overflow-y:auto;padding:20px 16px 8px}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0 42px}
 .tools button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px}
 .tools button:hover{border-color:var(--teal)}
+.gens{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0 42px}
+.gens button{border:1px solid var(--teal);background:var(--card);border-radius:12px;padding:10px 16px;min-height:44px;font-size:15px}
+.gens button:hover{background:var(--tealSoft)}
 .note{font-size:12px;color:var(--mute);margin:4px 0 0 42px}
 .dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:b 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
@@ -76,7 +79,7 @@ main{overflow-y:auto;padding:20px 16px 8px}
 </style>
 <main id="main">
   <div class="welcome" id="welcome">
-    <h1>Hi, I'm CHAN. What would you like to do?</h1>
+    <h1 id="wtitle">Hi, I'm CHAN. What would you like to do?</h1>
     <p>Just type to chat, or pick a task to get started.</p>
     <div class="cards" id="cards"></div>
   </div>
@@ -109,7 +112,7 @@ const tasks = [
   {t:'Plan & decide', d:'Set your budget and must-haves, then compare options.', e:'Plan a family weekend by train for under £600'},
   {t:'Write & refine', d:'Draft a message, then change its tone and length.', e:'Write a friendly reminder about an unpaid invoice'}
 ];
-let S = {msgs:[], mode:'Guided', level:'Standard', big:false};
+let S = {msgs:[], mode:'Guided', level:'Standard', big:false, name:'', onb:{step:'gen', log:[]}};
 let busy = false, sample = null, ready = false;
 
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -136,7 +139,57 @@ For money, pensions, health or legal topics give general information and say it 
 Format: plain sentences, short paragraphs, use **bold** for key words, "-" bullets or "1." numbered steps when useful. No headings, no tables, no emoji. Keep replies under 220 words unless asked for more.`;
 }
 
+
+// Welcome steps: generation (optional) -> name -> greeting -> start page.
+const GENS = ['Gen X', 'Millennial', 'Gen Z', 'Prefer not to say'];
+const GEN_MODE = {'Gen X':'Guided', 'Millennial':'Guided', 'Gen Z':'Open', 'Prefer not to say':'Guided'};
+const onbStart = () => ({step:'gen', log:[{role:'assistant', content:"Hi, I'm **CHAN**, your AI assistant. Before we start, which generation are you?\n\nThis only sets a starting style, and you can change it any time at the top of the screen. You can also skip it."}]});
+if(!S.onb || !S.onb.log || !S.onb.log.length) S.onb = onbStart();
+function pickGen(g){
+  if(S.onb.step !== 'gen') return;
+  S.gen = g; S.mode = GEN_MODE[g] || 'Guided';
+  S.onb.log.push({role:'user', content:g});
+  S.onb.log.push({role:'assistant', content:"Thanks! I've started you in **" + S.mode + " mode**. " + (S.mode==='Guided' ? "I'll ask a quick question before long answers." : "I'll answer straight away.") + " Switch any time at the top.\n\nWhat's your name?"});
+  S.onb.step = 'name'; render(); $('input').focus();
+}
+function cleanName(t){
+  let n = t.trim().replace(/^(hi|hello|hey)[,!.\s]+/i,'').replace(/^(my name is|my name's|i am|i'm|im|it's|its|call me|name is|name:)\s+/i,'').replace(/[.!?,]+$/,'').trim();
+  n = n.split(/\s+/).slice(0,3).join(' ');
+  return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+}
+function onbAnswer(text){
+  if(S.onb.step === 'gen'){
+    const t = text.toLowerCase();
+    const g = /gen\s?z|zoomer/.test(t) ? 'Gen Z' : /millen/.test(t) ? 'Millennial' : /gen\s?x|older|boomer/.test(t) ? 'Gen X' : 'Prefer not to say';
+    pickGen(g); return;
+  }
+  if(S.onb.step === 'name'){
+    const n = cleanName(text);
+    S.onb.log.push({role:'user', content:text});
+    if(!n){ S.onb.log.push({role:'assistant', content:"Sorry, I didn't catch that. What should I call you?"}); render(); return; }
+    S.name = n;
+    S.onb.log.push({role:'assistant', content:"Hi, **" + n + "**! Nice to meet you. Let's get started."});
+    S.onb.step = 'hi'; render();
+    setTimeout(() => { S.onb.step = 'done'; render(); $('input').focus(); }, 1600);
+  }
+}
+function renderOnb(){
+  $('welcome').hidden = true;
+  $('mGuided').setAttribute('aria-pressed', S.mode==='Guided'); $('mOpen').setAttribute('aria-pressed', S.mode==='Open');
+  document.querySelectorAll('[data-lv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lv===S.level));
+  const bubble = m => m.role==='user'
+    ? `<div class="row me"><div class="bub">${esc(m.content)}</div></div>`
+    : `<div class="row ai"><div class="av" aria-hidden="true">C</div><div class="bub">${md(m.content)}</div></div>`;
+  $('msgs').innerHTML = S.onb.log.map(bubble).join('') +
+    (S.onb.step==='gen' ? `<div class="gens" role="group" aria-label="Choose your generation">${GENS.map(g=>`<button data-g="${g}">${g}</button>`).join('')}</div>` : '');
+  $('input').placeholder = S.onb.step==='name' ? 'Type your name, e.g. my name is Sam' : S.onb.step==='gen' ? 'Choose an option above, or type it' : '';
+  $('send').disabled = S.onb.step==='hi';
+}
+
 function render(){
+  if(S.onb && S.onb.step !== 'done'){ renderOnb(); window.claude?.hot?.snapshot?.(() => S); return; }
+  $('input').placeholder = 'Message CHAN… e.g. hi, how are you?';
+  $('wtitle').textContent = S.name ? `Hi, ${S.name}. What would you like to do?` : "Hi, I'm CHAN. What would you like to do?";
   document.documentElement.style.setProperty('--fs', S.big ? '19px' : '16px');
   $('big').setAttribute('aria-pressed', S.big);
   $('mGuided').setAttribute('aria-pressed', S.mode==='Guided');
@@ -207,7 +260,7 @@ function reply(text, mode, level){
   if(has(/check my understanding/)){ if(C.topic==='track'){ C.stage='quiz'; return R.trackQ; } return "Here's a quick check: in your own words, what's the main thing I just suggested? Reply and I'll tell you if you've got it."; }
   if(C.stage==='quiz'){ C.stage=0; return has(/down|fall|drop|lose|less|10/) ? R.trackQok : "Not quite. A tracker moves **with** its index, so if the index falls 10%, your fund falls by about 10% too. Want me to explain it another way?"; }
   // small talk
-  if(has(/^(hi|hello|hey|yo|hiya|good (morning|afternoon|evening))\b/) && !has(/fund|plan|write|invoice/)) return has(/how are you/) ? R.hello[0] : (guided ? R.hello[0] : R.hello[1]);
+  if(has(/^(hi|hello|hey|yo|hiya|good (morning|afternoon|evening))\b/) && !has(/fund|plan|write|invoice/)) { const nm = S.name ? ', ' + S.name : ''; const r0 = R.hello[0].replace('Hi!', 'Hi' + nm + '!'); return has(/how are you/) ? r0 : (guided ? r0 : R.hello[1].replace('Hi!', 'Hi' + nm + '!')); }
   if(has(/how are you|how's it going|how are u/)) return R.howru;
   if(has(/^(i'?m )?(good|fine|great|ok|okay|not bad)\b/)) return R.fine;
   if(has(/thank|cheers|thx/)) return R.thanks;
@@ -234,6 +287,7 @@ function reply(text, mode, level){
 
 async function ask(text, shown){
   if(busy || !text.trim()) return;
+  if(S.onb && S.onb.step !== 'done'){ onbAnswer(text); return; }
   S.msgs.push({role:'user', content:text, shown});
   busy = true; render();
   await new Promise(r => setTimeout(r, 600 + Math.random()*700));
@@ -247,14 +301,14 @@ $('input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey)
 const grow = () => { const t=$('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,180)+'px'; };
 $('input').addEventListener('input', grow);
 $('cards').addEventListener('click', e => { const b=e.target.closest('[data-k]'); if(b) ask(tasks[b.dataset.k].e); });
-$('msgs').addEventListener('click', e => { const b=e.target.closest('[data-f]'); if(b) ask(follow[b.dataset.f], b.dataset.f); });
+$('msgs').addEventListener('click', e => { const g=e.target.closest('[data-g]'); if(g){ pickGen(g.dataset.g); return; } const b=e.target.closest('[data-f]'); if(b) ask(follow[b.dataset.f], b.dataset.f); });
 $('mGuided').onclick = () => { S.mode='Guided'; render(); };
 $('mOpen').onclick = () => { S.mode='Open'; render(); };
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { S.level=b.dataset.lv; render(); });
 $('big').onclick = () => { S.big=!S.big; render(); };
 $('newChat').onclick = () => { if(busy) return; S.msgs=[]; C.topic=null; C.stage=0; render(); $('input').focus(); };
 
-const start = d => { if(d && Array.isArray(d.msgs)) S = Object.assign(S, d); render(); };
+const start = d => { if(d && Array.isArray(d.msgs)) S = Object.assign(S, d); if(!S.onb || !S.onb.log || !S.onb.log.length) S.onb = onbStart(); render(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
 </script>

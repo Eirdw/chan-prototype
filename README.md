@@ -26,7 +26,7 @@ CHAN is a prototype of an AI chat assistant redesigned for adults across three g
 
 Most AI assistants are a single empty chat box. That suits people who already know what to ask, but it leaves others unsure where to start, how much detail they will get, or whether they can trust the answer.
 
-CHAN keeps the familiar chat, so you can type anything, including just "hi, how are you?". It adds controls that let **each person choose how CHAN works for them**. It never guesses your age or generation: it adapts **by choice, not by age**.
+CHAN keeps the familiar chat, so you can type anything, including just "hi, how are you?". It adds controls that let **each person choose how CHAN works for them**. When you first open it, CHAN asks your name and, **optionally**, which generation you are (Gen X, Millennial, Gen Z, or *Prefer not to say*). The answer only sets a **starting style**, such as Guided or Open mode, and you can change everything at any time. CHAN never decides for you based on age: it adapts **by choice, not by age**.
 
 The name **CHAN** comes from the first letters of the group members' first names: **C**ollins, **H**arpreet, **A**bhishek and **N**itya.
 
@@ -34,6 +34,7 @@ The name **CHAN** comes from the first letters of the group members' first names
 
 | Feature | What it does | Why it is there |
 |---|---|---|
+| **Welcome steps** | Asks your name and (optionally) your generation, then greets you by name. | A friendly start; the generation answer only suggests a starting mode, which you can change or skip. |
 | **Guided / Open mode** | Guided asks a quick question before a long answer; Open just answers. | Some people want structure, others want speed. The user chooses. |
 | **Simple / Standard / In depth** | Changes how much detail every answer gives. | Lets people set the level themselves instead of re-asking. |
 | **Task cards** | Three starting points: Understand, Plan & decide, Write & refine. | Helps people who don't know what to type (recognition rather than recall). |
@@ -47,7 +48,7 @@ The name **CHAN** comes from the first letters of the group members' first names
 
 Open the [live prototype](https://eirdw.github.io/chan-prototype/) on a laptop or phone. You don't need an account, and nothing you type is saved or sent anywhere.
 
-Start by saying hello, then try the three test tasks:
+First, answer CHAN's two welcome questions: pick your generation (or *Prefer not to say*) and type your name. Then say hello and try the three test tasks:
 
 1. **Understand something:** ask *"What is a tracker fund?"* Try **Simpler**, then **Check my understanding**.
 2. **Plan and decide:** ask *"Plan a family weekend by train for under £600"*. In Guided mode CHAN asks who is going first. Then try *"why not somewhere by the sea?"*
@@ -56,6 +57,10 @@ Start by saying hello, then try the three test tasks:
 Also try switching **Guided / Open**, the **Explain** levels and **Larger text**, then press **New chat** to start again.
 
 ## Screens
+
+**Welcome steps**: optional generation question, then your name
+
+![Welcome steps](screenshots/00-welcome-steps.png)
 
 | | |
 |---|---|
