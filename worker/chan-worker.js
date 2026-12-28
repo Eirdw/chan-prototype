@@ -62,15 +62,15 @@ export default {
       const data = await r.json();
       text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
     } else {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || GEMINI_MODEL}:generateContent`, {
+      const call = (gen) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.MODEL || GEMINI_MODEL}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: system(mode, level) }] },
-          contents: msgs,
-          generationConfig: { maxOutputTokens: 700, temperature: 0.7 },
-        }),
+        body: JSON.stringify({ system_instruction: { parts: [{ text: system(mode, level) }] }, contents: msgs, generationConfig: gen }),
       });
+      // Ask for minimal "thinking" so replies come back fast; retry plainly if the model doesn't support it.
+      let r = await call({ maxOutputTokens: 700, temperature: 0.7, thinkingConfig: { thinkingLevel: "low" } });
+      if (r.status === 400) r = await call({ maxOutputTokens: 700, temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } });
+      if (r.status === 400) r = await call({ maxOutputTokens: 700, temperature: 0.7 });
       if (!r.ok) return new Response(JSON.stringify({ error: "ai unavailable", status: r.status }), { status: 502, headers });
       const data = await r.json();
       text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();

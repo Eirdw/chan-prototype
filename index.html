@@ -236,8 +236,9 @@ function reply(text, mode, level){
 const CHAN_API = 'https://twilight-bar-dba6.collinsoche.workers.dev/';
 
 async function askAI(){
-  const r = await fetch(CHAN_API, {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({mode:S.mode, level:S.level, messages:S.msgs.slice(-20).map(m=>({role:m.role, content:m.content}))})});
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 25000);
+  const r = await fetch(CHAN_API, {method:'POST', headers:{'Content-Type':'application/json'}, signal: ctl.signal,
+    body: JSON.stringify({mode:S.mode, level:S.level, messages:S.msgs.slice(-20).map(m=>({role:m.role, content:m.content}))})}).finally(() => clearTimeout(timer));
   if(!r.ok) throw new Error('AI ' + r.status);
   const d = await r.json(); if(!d.text) throw new Error('empty'); return d.text;
 }
